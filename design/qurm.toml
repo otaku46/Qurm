@@ -1,0 +1,479 @@
+[meta]
+version = "0.1.0"
+description = "Qurm Native M0"
+
+[schema.ProjectId]
+kind = "value"
+type = "string"
+
+[schema.ServiceId]
+kind = "value"
+type = "string"
+
+[schema.RevisionId]
+kind = "value"
+type = "string"
+
+[schema.InstanceId]
+kind = "value"
+type = "string"
+
+[schema.ExecutionId]
+kind = "value"
+type = "string"
+
+[schema.NodeId]
+kind = "value"
+type = "string"
+
+[schema.PlanId]
+kind = "value"
+type = "string"
+
+[schema.OperationId]
+kind = "value"
+type = "string"
+
+[schema.AttemptId]
+kind = "value"
+type = "string"
+
+[schema.ObservationId]
+kind = "value"
+type = "string"
+
+[schema.DecisionId]
+kind = "value"
+type = "string"
+
+[schema.RunId]
+kind = "value"
+type = "string"
+
+[schema.EvidenceId]
+kind = "value"
+type = "string"
+
+[schema.Command]
+kind = "node"
+role = "entity"
+fields = { verb = "init|plan|up|down|status|inspect|explain", root = "string", service = "string?", json = "bool" }
+
+[schema.SourceConfig]
+kind = "node"
+role = "entity"
+fields = { path = "string", content = "string" }
+
+[schema.Contract]
+kind = "node"
+role = "entity"
+fields = { project = "ProjectId", display_name = "string", schema_version = "int", digest = "string", services = "ServiceSpec[]" }
+
+[schema.ServiceSpec]
+kind = "node"
+role = "entity"
+fields = { id = "ServiceId", kind = "postgres|process", dependencies = "ServiceId[]", artifact = "ArtifactRef", requirements = "Requirement[]", lifecycle = "Lifecycle", readiness = "ReadinessCheck", environment = "EnvBinding[]" }
+
+[schema.ArtifactRef]
+kind = "node"
+role = "entity"
+fields = { argv = "string[]", path = "string", identity = "string?", version = "string?" }
+
+[schema.EnvBinding]
+kind = "node"
+role = "entity"
+fields = { name = "string", literal = "string?", dependency = "ServiceId?", output = "string?", secret = "SecretRef?" }
+
+[schema.SecretRef]
+kind = "node"
+role = "entity"
+fields = { id = "string" }
+
+[schema.Requirement]
+kind = "node"
+role = "entity"
+fields = { id = "string", required = "bool", capability = "string", value = "string", timing = "preflight|post_spawn" }
+
+[schema.Lifecycle]
+kind = "node"
+role = "entity"
+fields = { trust = "string", storage = "string?", port = "int?", auto_port = "bool", no_detach = "bool" }
+
+[schema.ReadinessCheck]
+kind = "node"
+role = "entity"
+fields = { kind = "postgres|http|child", target = "string?", expected_status = "int?", timeout_ms = "int" }
+
+[schema.Desired]
+kind = "node"
+role = "entity"
+fields = { run = "RunId", generation = "int", target = "running|stopped", targets = "DesiredTarget[]", cause = "string" }
+
+[schema.PlanContext]
+kind = "node"
+role = "entity"
+fields = { desired = "Desired?", observations = "Observation[]", resources = "Resource[]", assumptions = "Assumption[]", policy = "string", os = "string", arch = "string" }
+
+[schema.Assumption]
+kind = "node"
+role = "entity"
+fields = { id = "string", scope = "string", condition = "string" }
+
+[schema.Resource]
+kind = "node"
+role = "entity"
+fields = { key = "string", state = "free|reserved|in_use|unknown", holder = "ExecutionId?", measured = "int?", reserved = "int?", enforced_limit = "int?" }
+
+[schema.Assessment]
+kind = "node"
+role = "entity"
+fields = { requirement = "string", required = "bool", timing = "preflight|post_spawn", verdict = "satisfied|unsupported|unknown|pending", reason = "string", assessed_at = "timestamp", check = "ReadinessCheck?" }
+
+[schema.Plan]
+kind = "node"
+role = "entity"
+fields = { id = "PlanId?", digest = "string", project = "ProjectId", decision = "DecisionId?", contract_digest = "string", desired = "Desired?", ordered = "ServiceId[]", backend = "string", artifacts = "PlannedArtifact[]", context = "PlanSnapshot", checks = "Assessment[]", schema_version = "int" }
+
+[schema.Run]
+kind = "node"
+role = "entity"
+fields = { id = "RunId", project = "ProjectId", node = "NodeId", plan = "PlanId", control_endpoint = "string", failure = "string?", termination = "Termination?" }
+
+[schema.Execution]
+kind = "node"
+role = "entity"
+fields = { id = "ExecutionId", run = "RunId", instance = "InstanceId", revision = "RevisionId", node = "NodeId", phase = "starting|ready|stopping|stopped|failed", port = "int?", measured_artifact = "MeasuredArtifact?", termination = "Termination?" }
+
+[schema.Operation]
+kind = "node"
+role = "entity"
+fields = { id = "OperationId", run = "RunId", generation = "int", kind = "initialize|spawn|stop", instance = "InstanceId", execution = "ExecutionId?", revision = "RevisionId", resources = "Resource[]" }
+
+[schema.Attempt]
+kind = "node"
+role = "entity"
+fields = { id = "AttemptId", operation = "OperationId", execution = "ExecutionId?", ordinal = "int", result = "unissued|no_effect|effect|unknown" }
+
+[schema.Observation]
+kind = "node"
+role = "entity"
+fields = { id = "ObservationId?", execution = "ExecutionId?", attribute = "string", value = "string?", error = "string?", source = "string", method = "string", acquired = "timestamp", sequence = "int?", scope = "string", clock_epoch = "string" }
+
+[schema.Evidence]
+kind = "node"
+role = "entity"
+fields = { id = "EvidenceId?", kind = "SpawnReceipt|ProcessIdentity|ChildHandle|ArtifactIdentity|StorageIdentity|EndpointBinding|ProtocolIdentity|ExitReceipt|OwnershipRecord", observation_id = "ObservationId?", target = "ExecutionId", source = "string", acquired = "timestamp", scope = "string", invalidation_conditions = "string[]" }
+
+[schema.Claim]
+kind = "node"
+role = "entity"
+fields = { kind = "identity|ownership|liveness|binding", execution = "ExecutionId", subject = "string", verdict = "confirmed|refuted|unknown", evidence = "EvidenceId[]", assumptions = "string[]", assessed_at = "timestamp" }
+
+[schema.CheckResult]
+kind = "node"
+role = "entity"
+fields = { execution = "ExecutionId", claims = "Claim[]", liveness = "alive|exited|unknown", authenticated = "bool", protocol_match = "bool", healthy = "bool", reason = "string" }
+
+[schema.Recovery]
+kind = "node"
+role = "entity"
+fields = { conditions = "RecoveryCondition[]", claims = "Claim[]", disposition = "resume|observe_only|protect_external|defer" }
+
+[schema.ActionPermit]
+kind = "node"
+role = "entity"
+fields = { attempt = "AttemptId", execution = "ExecutionId?", generation = "int", expected = "ActuationContext" }
+
+[schema.EffectResult]
+kind = "node"
+role = "entity"
+fields = { attempt = "AttemptId", result = "unissued|no_effect|effect|unknown", observations = "Observation[]", reason = "string" }
+
+[schema.Decision]
+kind = "node"
+role = "entity"
+fields = { id = "DecisionId?", target = "string", generation = "int?", plan = "PlanId?", operation = "OperationId?", observations = "ObservationId[]", policy = "string", verdict = "adopt|reject|defer|maintain", reason = "string", recorded_at = "timestamp?" }
+
+[schema.Divergence]
+kind = "node"
+role = "entity"
+fields = { target = "string", generation = "int?", revision = "RevisionId?", category = "string", evidence = "ObservationId[]", opened = "timestamp", resolved = "timestamp?" }
+
+[schema.Event]
+kind = "node"
+role = "entity"
+fields = { run = "RunId", generation = "int?", execution = "ExecutionId?", attempt = "AttemptId?", kind = "string", occurred = "timestamp", transition = "LifecycleTransition?" }
+
+[schema.ReadView]
+kind = "node"
+role = "entity"
+fields = { locations = "StorageLocations", run = "Run?", desired = "Desired?", plan = "Plan?", executions = "Execution[]", observations = "Observation[]", decisions = "Decision[]", divergence = "Divergence[]", store_state = "unrecorded|available|busy|schema_mismatch|recovery_required|unavailable", diagnostics = "Diagnostic[]", events = "Event[]" }
+
+[schema.Report]
+kind = "node"
+role = "entity"
+fields = { schema_version = "int", project = "ProjectId?", result = "string", diagnostic_codes = "string[]", exit_code = "int", history = "ReadView?", current = "CurrentEvaluation?", diagnostics = "Diagnostic[]" }
+
+[schema.DesiredTarget]
+kind = "node"
+role = "entity"
+fields = { service = "ServiceId", instance = "InstanceId", revision = "RevisionId", required_conditions = "Requirement[]" }
+
+[schema.PlannedArtifact]
+kind = "node"
+role = "entity"
+fields = { service = "ServiceId", revision = "RevisionId", path = "string", digest = "string", version = "string", verification_conditions = "ArtifactVerificationCondition[]" }
+
+[schema.RecoveryCondition]
+kind = "node"
+role = "entity"
+fields = { kind = "previous_exited|resources_released|storage_safe|effects_resolved|lock_held", verdict = "confirmed|refuted|unknown", observations = "ObservationId[]", evidence = "EvidenceId[]", reason_code = "string", verification_steps = "string[]", previous_exits = "PreviousExitCheck[]" }
+
+[schema.RunCommit]
+kind = "node"
+role = "entity"
+fields = { run = "Run", desired = "Desired", plan = "Plan", decision = "Decision", lock = "ProjectLock", observations_to_record = "Observation[]" }
+
+[schema.ProjectLock]
+kind = "node"
+role = "entity"
+fields = { project = "ProjectId", live_guard = "string" }
+
+[schema.CommittedRun]
+kind = "node"
+role = "entity"
+fields = { run = "Run", generation = "int", plan = "PlanId", adoption = "DecisionId" }
+
+[schema.ActuationContext]
+kind = "node"
+role = "entity"
+fields = { committed = "CommittedRun", lock = "ProjectLock", target = "ExecutionId?", generation = "int", artifact = "PlannedArtifact", resources = "Resource[]", assumptions = "Assumption[]" }
+
+[schema.LiveStopTarget]
+kind = "node"
+role = "entity"
+fields = { execution = "ExecutionId", run = "RunId", handle_key = "string", operation_binding = "Claim" }
+
+[schema.EmergencyStop]
+kind = "node"
+role = "entity"
+fields = { target = "LiveStopTarget", stop_goal = "Desired", persistence_error = "string" }
+
+[schema.StorageLocations]
+kind = "node"
+role = "entity"
+fields = { state_db = "string", project_data = "string", lock_file = "string?", control_endpoint = "string?" }
+
+[schema.ProcessStatus]
+kind = "node"
+role = "entity"
+fields = { execution = "ExecutionId?", run = "RunId", subject = "supervisor|service", observed = "alive|exited|unknown", pid = "int?", port = "int?", uptime_ms = "int?", rss_bytes = "int?", acquired = "timestamp", measurement_scope = "string" }
+
+[schema.CurrentEvaluation]
+kind = "node"
+role = "entity"
+fields = { assessed_at = "timestamp", observations = "Observation[]", checks = "CheckResult[]", recovery = "Recovery?", decision = "Decision?", unrecorded_divergences = "Divergence[]", supervisor = "ProcessStatus?", services = "ProcessStatus[]", diagnostics = "Diagnostic[]" }
+
+[schema.PlanSnapshot]
+kind = "node"
+role = "entity"
+fields = { observation_ids = "ObservationId[]", resources = "Resource[]", assumptions = "Assumption[]", policy = "string", os = "string", arch = "string" }
+
+[schema.ArtifactVerificationCondition]
+kind = "node"
+role = "entity"
+fields = { kind = "path_identity|content_digest|tool_version", expected = "string", required = "bool" }
+
+[schema.MeasuredArtifact]
+kind = "node"
+role = "entity"
+fields = { path = "string", digest = "string", version = "string?", measured_at = "timestamp", evidence = "ObservationId[]" }
+
+[schema.Termination]
+kind = "node"
+role = "entity"
+fields = { reason_code = "string", recorded_at = "timestamp", exit_code = "int?", signal = "int?", observations = "ObservationId[]" }
+
+[schema.LifecycleTransition]
+kind = "node"
+role = "entity"
+fields = { from_phase = "absent|starting|ready|stopping|stopped|failed", to_phase = "starting|ready|stopping|stopped|failed", reason_code = "string" }
+
+[schema.Diagnostic]
+kind = "node"
+role = "entity"
+fields = { code = "string", severity = "info|warning|error", message = "string", subject = "string?" }
+
+[schema.CurrentInputs]
+kind = "node"
+role = "entity"
+fields = { contract = "Contract?", config_state = "available|missing|invalid|unavailable", observations = "Observation[]", evidence = "Evidence[]", checks = "CheckResult[]", process_samples = "ProcessStatus[]", recovery = "Recovery?", diagnostics = "Diagnostic[]" }
+
+[schema.PreviousExitCheck]
+kind = "node"
+role = "entity"
+fields = { execution = "ExecutionId", verdict = "confirmed|refuted|unknown", outcome = "exited|not_spawned|unknown", evidence = "EvidenceId[]", observations = "ObservationId[]" }
+
+[func.init_config]
+input = ["schema.Command"]
+output = ["schema.Report"]
+intent = "雛形を作成する"
+design_notes = "設定ファイルを排他的に新規作成する。既存設定があれば診断する。"
+
+[func.compile_contract]
+input = ["schema.SourceConfig"]
+output = ["schema.Contract", "schema.Report"]
+intent = "schema=1の入力を検査して正規化する"
+design_notes = "未知キー・重複・型違い・依存参照・循環を位置付きで報告。出力参照は直接依存先の定義済み出力のみ。argvは直接渡す。パス基準は設定所在。ProjectIdは正規化したルート、ServiceIdはProjectIdと名前、InstanceIdはServiceIdと枠0、RevisionIdは正規化定義と確認済み成果物から導出。秘密は参照に置換してから正規化する。"
+
+[func.plan_native]
+input = ["schema.Command", "schema.Contract", "schema.PlanContext"]
+output = ["schema.Plan", "schema.Decision", "schema.Observation"]
+intent = "純粋関数で対象閉包・順序・Native適合判定を決める"
+design_notes = "同順位は名前順のトポロジカル順。必須の別カーネルと強制メモリ上限はunsupported。静的照会で未確認の版はunknownとして確認待ち。適用時の必須unknownは拒否。pendingは起動後にのみ可能な検査と期限・失敗処理がある場合に限定。論理ダイジェストは時刻・採番・生の秘密を除く。適用根拠として選んだ未記録観測は計画と別に返し、RunCommitのobservations_to_recordへ渡す。照会ではID未発行、autoポート未割当。"
+
+[func.observe_execution]
+input = ["schema.Execution"]
+output = ["schema.Observation", "schema.Evidence"]
+intent = "対象と取得範囲を明記して状態を観測する"
+design_notes = "OS通知を基本に、起動・Ready・作用直前・障害・明示照会で採取。欠測と計測範囲を保持し、監督者と子を区別。時刻の鮮度は単調時計と起動世代で判断。"
+
+[func.evaluate_claims]
+input = ["schema.Execution", "schema.PlanContext", "schema.Observation", "schema.Evidence"]
+output = ["schema.CheckResult"]
+intent = "有効な証拠からIdentity・Ownership・Liveness・Bindingを評価する"
+design_notes = "対象・範囲・取得元・仮定・失効条件で証拠を絞る。矛盾または不足はunknown、確定した否定はrefuted。所有記録・PID・認証・クラスタ識別情報は単独で帰属を確定しない。ChildHandleは永続化できる代理IDに置き換えて権限として再使用しない。"
+
+[func.read_history]
+input = ["schema.Command"]
+output = ["schema.ReadView"]
+intent = "状態ストアを純粋な照会で開く"
+design_notes = "DB不在はunrecorded。版不一致・回復要求・競合・読取不能はstore_stateと診断を返し、取得できない履歴は空欄にする。診断がない空の履歴は未記録の場合にのみ使う。照会は移行・回復書込・副ファイル生成を行わない。"
+
+[func.record_intent]
+input = ["schema.CommittedRun", "schema.Operation", "schema.Attempt", "schema.ActuationContext"]
+output = ["schema.ActionPermit", "schema.Report"]
+intent = "作用前に対象・事前条件・試行を永続化する"
+design_notes = "適用前のコミットではschema版・成果物確認条件・確定済みObservationIdを保存する。PlanContextは現在入力で使い、PlanSnapshotは根拠の参照のみを持つ。未記録観測が適用根拠なら同一取引でIDを割り当て、適用PlanSnapshotを確定する。外部作用前のコミットと作用後の追記は別取引。媒体同期を伴うコミット成功を起動条件とする。外部キー、世代照合、単一ライターを使用。記録のない新規起動は禁止。"
+
+[func.record_result]
+input = ["schema.EffectResult", "schema.Observation", "schema.Evidence", "schema.Decision", "schema.Divergence", "schema.Event", "schema.Execution", "schema.Run"]
+output = ["schema.ReadView", "schema.Report"]
+intent = "実測版・終了理由・状態遷移と根拠を追記し投影を更新する"
+design_notes = "Run、適用計画、要求世代、Decision、Operation、Attempt、Executionの関係を維持。観測と証拠を同一取引で記録し、永続Evidenceのobservation_idは必須外部キー。未記録の観測と証拠は同じスナップショット内で評価し、永続IDを割り当てない。未完了Attemptは再読込時にunknown。ただし未発行を永続的に確定できる場合を除く。安定状態の同じ判断を重複記録しない。"
+
+[func.preflight_native]
+input = ["schema.Contract", "schema.PlanContext"]
+output = ["schema.PlanContext", "schema.Report"]
+intent = "実体パス・版・格納先・仮定を実行直前に検査する"
+design_notes = "選定した信頼済みツールで実測版を確認。成果物が変化した場合は計画を無効化。サポート条件はApple Silicon macOS、PostgreSQL 17、ローカル信頼、フォアグラウンド契約。"
+
+[func.prepare_storage]
+input = ["schema.ActionPermit", "schema.ServiceSpec"]
+output = ["schema.EffectResult", "schema.Evidence"]
+intent = "所有者限定の領域を初期化または検査する"
+design_notes = "プロジェクト専用領域と状態DBを分離。初期化意図を先に記録し、空の新規領域にだけinitdbを実行。中断・不明・不一致なら再初期化を拒否。秘密は所有者限定ファイルへ。argv、診断、ダイジェスト、永続判断へ平文を出さない。"
+
+[func.spawn_native]
+input = ["schema.ActionPermit", "schema.ServiceSpec", "schema.ActuationContext"]
+output = ["schema.EffectResult", "schema.Observation", "schema.Evidence"]
+intent = "実体を直接起動し生成証拠と子の管理情報を取得する"
+design_notes = "許可に固定した期待値と直前に取得した世代、Revision、成果物ダイジェスト、資源、仮定、ロックを比較する。相違・不明は作用なしとして古い計画を無効化。初期化済みpostgresを直接起動しIPv4ループバックと専用ソケットに限定。永続データと別に、各Executionの専用ソケットディレクトリを短い /tmp パスに原子的に作成し、所有者のみ許可する。生成失敗または子の終了確認時に空ディレクトリを回収する。帰属不明の場合は保持する。autoは実bindを確認。子出力の前景転送は永続化しない。生成した実体ごとにpid・開始時刻・comm・起動時刻(boot)を同一性スナップショットとしてExecutionに紐付け保存し、監督者消失後の独立終了確認の根拠とする。"
+
+[func.check_ready]
+input = ["schema.Execution", "schema.ServiceSpec", "schema.Evidence"]
+output = ["schema.CheckResult"]
+intent = "実体・データ・端点を照合しReadyを評価する"
+design_notes = "DBはB01–B05と認証・SELECT 1を要求。Unix接続のホストとpgpassには起動時に登録した同じ専用ソケットディレクトリを使用する。返す実際の端点も同じ実体に結合し、候補判定から接続情報公開までの間に失効・置換・矛盾がないことを再確認する。プロトコル応答から結合を推論しない。APIは管理下の子の生存と指定HTTP応答を別々に評価。期限は単調時計で管理。"
+
+[func.stop_native]
+input = ["schema.LiveStopTarget", "schema.CheckResult", "schema.ActionPermit"]
+output = ["schema.EffectResult", "schema.Observation"]
+intent = "作用直前に対象を照合して正常停止を要求する"
+design_notes = "CheckResultで同一性・帰属・生存を確認し、LiveStopTargetのOS作用先へのBindingを直前に再確認する。ハンドルとロックはプロセス内でのみ有効で文字列キー単体に権限はない。停止の効果は終了観測で確定。15秒を期限としDBの強制終了は禁止。記録不能時は専用の緊急停止経路を使う。"
+
+[func.evaluate_recovery]
+input = ["schema.ReadView", "schema.Evidence", "schema.PlanContext"]
+output = ["schema.Recovery", "schema.Decision"]
+intent = "旧実体・資源・ストレージ・未確定作用・ロックを検査する"
+design_notes = "全条件確定まで再開保留。監督中にChildの待機結果を得た場合は終了観測・ExitReceipt・終了投影を同一取引で保存し、再開時は対象Runに属する保存済み証拠を読み込む。スナップショット無しのPID照会のみで終了証拠を生成しない。監督者消失時は、新監督者がspawn時に保存された同一性スナップショット(pid・開始時刻・comm・boot)と現在の実在・同一性を照合し、ESRCHで確認したpid不在・boot変化・開始時刻不一致のいずれかで旧実体の終了を独立に確定できた場合に限り、回復プローブによる終了観測とExitReceipt相当証拠を生成する。同一性はpidと開始時刻で判定し、commはexec遷移で変わるため診断用に記録するだけで判定には使わない。スナップショットと一致して生存するpidは終了として扱わず、別実体として保護する。照会不能は不在扱いしない。旧TCPポートと記録したUnixソケットの非稼働、PG領域の所有者・権限・版・pg_controlのクラスタ識別子を確認する。回復観測とExitReceiptは新Runの採用判断と同一トランザクションで保存し観測IDで参照する。旧ExecutionIdごとに対応付けの確認済み終了証拠、または予約に対応する未生成の確証を要求する。別実体の退出と旧実体の退出を区別する。監督者外の子を自動採用しない。制御経路は所有者限定でRunIdを照合。ロック記録を消して不確実性を解消しない。ゲート判定後、コミット直前にロック保持のままTCP・ソケット・記憶域を再確認し、変化していれば保留する。inspectは未確定条件ごとに、対象ExecutionIdと最後の根拠観測を読み取り専用で提示する。inspectはライブプローブを渡さないため、previous_exitedは保存済み証拠で評価し、それ以外は起動時再確認条件として区別する。"
+
+[func.reconcile_run]
+input = ["schema.Command", "schema.Desired", "schema.Plan", "schema.ReadView", "schema.CheckResult", "schema.Recovery", "schema.ProjectLock"]
+output = ["schema.RunCommit", "schema.Desired", "schema.Operation", "schema.Decision", "schema.Divergence", "schema.Report"]
+intent = "イベントを直列に処理し局所的に収束させる"
+design_notes = "プロジェクトロックはRunの監督中維持。世代、Revision、対象、資源、仮定を作用直前に再評価。依存Ready後に起動。確定auto競合だけ前回終了確認後に同じOperationと新Attempt/Executionで最大3試行。止める際は逆依存順。失敗時は原因を保持しDesired停止を記録。"
+
+[func.render_report]
+input = ["schema.Command", "schema.ReadView", "schema.CurrentEvaluation"]
+output = ["schema.Report"]
+intent = "CLI結果と機械可読診断を生成する"
+design_notes = "ReadViewとCurrentEvaluationの構造化診断をReportに集約し、取得できた履歴と現在評価をともに返す。plan/status/inspect/explainは読取専用。現在の評価と過去の判断の適用範囲・時刻・鮮度を区別。設定差分は未適用。downは既存Runの制御経路を使う。停止未完了の6を他障害に優先し元原因を保持。"
+
+[func.commit_run]
+input = ["schema.RunCommit", "schema.Evidence"]
+output = ["schema.CommittedRun", "schema.Report"]
+intent = "作用前に監督・適用の主体を確定する"
+design_notes = "Reconcilerが保持する生きたプロジェクトロックを照合し、SQLite単一取引で根拠観測を永続化し、Run、制御端点、Desired Running世代、観測ID参照付きの適用計画、採用Decisionをコミットする。コミット前は管理対象への作用も制御要求の受理も禁止。"
+
+[func.commit_stop_goal]
+input = ["schema.CommittedRun", "schema.Desired", "schema.Decision"]
+output = ["schema.CommittedRun", "schema.Report"]
+intent = "停止世代と原因をコミットする"
+design_notes = "既存Runを照合しStoppedへの新世代を永続化する。失敗時にはコミット済み世代を進めず、記録不能を返す。Reconcilerは停止要求をメモリ内で維持し、安全な管理対象に限りEmergencyStopを構成する。"
+
+[func.stop_native_emergency]
+input = ["schema.EmergencyStop", "schema.CheckResult"]
+output = ["schema.EffectResult", "schema.Observation", "schema.Report"]
+intent = "記録不能時の安全な正常停止"
+design_notes = "stop_nativeと同じ直前照合を行う。メモリ内目標・作用結果・永続化不能を報告し、永続化成功と称しない。"
+
+[func.evaluate_current]
+input = ["schema.Command", "schema.ReadView", "schema.CurrentInputs"]
+output = ["schema.CurrentEvaluation"]
+intent = "照会時の証拠と適用中の履歴を照合する"
+design_notes = "入力の設定状態・診断を現在評価に引き継ぎ、設定欠落・解析失敗時も独立に取得できた履歴を表示する。観測・証拠・検査結果を対象実体と鮮度で照合する。測定値はRunとExecutionで振り分け、監督者と各サービスを別枠にし欠測はnull。現在評価の判断や差異は未記録とし永続IDを発行しない。"
+
+[mod.compiler]
+schemas = ["schema.ProjectId", "schema.ServiceId", "schema.RevisionId", "schema.InstanceId", "schema.ArtifactRef", "schema.EnvBinding", "schema.SecretRef", "schema.Requirement", "schema.Lifecycle", "schema.ReadinessCheck", "schema.ServiceSpec"]
+purpose = "実行契約を型付きIRに変換"
+funcs = ["func.init_config", "func.compile_contract"]
+
+[mod.planner]
+schemas = ["schema.PlanSnapshot", "schema.ArtifactVerificationCondition", "schema.DesiredTarget", "schema.PlannedArtifact", "schema.PlanId", "schema.DecisionId", "schema.Assessment", "schema.Assumption", "schema.Resource"]
+purpose = "純粋なNative適合判定と計画"
+funcs = ["func.plan_native"]
+
+[mod.observer]
+schemas = ["schema.Claim", "schema.EvidenceId", "schema.ObservationId", "schema.ExecutionId"]
+purpose = "観測・証拠・現在の主張"
+funcs = ["func.observe_execution", "func.evaluate_claims"]
+
+[mod.journal]
+schemas = ["schema.MeasuredArtifact", "schema.Termination", "schema.LifecycleTransition", "schema.Run", "schema.RunId", "schema.NodeId", "schema.AttemptId", "schema.OperationId"]
+purpose = "SQLite履歴と適用前後の記録"
+funcs = ["func.read_history", "func.commit_run", "func.commit_stop_goal", "func.record_intent", "func.record_result"]
+
+[mod.native]
+purpose = "ローカルOS作用と検査"
+funcs = ["func.preflight_native", "func.prepare_storage", "func.spawn_native", "func.check_ready", "func.stop_native", "func.stop_native_emergency"]
+
+[mod.reconciler]
+schemas = ["schema.PreviousExitCheck", "schema.RecoveryCondition"]
+purpose = "Run内の意思決定と適用"
+funcs = ["func.evaluate_recovery", "func.reconcile_run"]
+
+[mod.cli]
+schemas = ["schema.Diagnostic", "schema.StorageLocations", "schema.ProcessStatus"]
+purpose = "操作入口と照会"
+funcs = ["func.evaluate_current", "func.render_report"]
+
+[func.measure_workloads]
+input = ["schema.Command"]
+output = ["schema.Report"]
+intent = "手動Native、Qurm Native、Docker Composeの比較結果を記録する"
+design_notes = "同一Mac・ワークロードで各5回以上、順序を交替。起動前、Ready後60秒、同一負荷5分、停止後60秒。ホストの基準差・圧縮・スワップ・Ready時間・処理時間の中央値と範囲を比較。Docker Desktop停止時と起動済みの基準は別集計。外部ベンチマークとして実施する。"
+
+[mod.benchmark]
+purpose = "初版完了時の外部計測"
+funcs = ["func.measure_workloads"]

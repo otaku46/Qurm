@@ -1,0 +1,124 @@
+[project]
+name = "qurm"
+
+[paths]
+ir_root = "design"
+behavior_root = "behavior"
+
+[coverage]
+documents = ["docs/spec_qurm.md"]
+scope = ["func.check_ready", "func.commit_run", "func.commit_stop_goal", "func.compile_contract", "func.evaluate_claims", "func.evaluate_current", "func.evaluate_recovery", "func.init_config", "func.measure_workloads", "func.observe_execution", "func.plan_native", "func.preflight_native", "func.prepare_storage", "func.read_history", "func.reconcile_run", "func.record_intent", "func.record_result", "func.render_report", "func.spawn_native", "func.stop_native", "func.stop_native_emergency"]
+
+[coverage.links.REQ-QURM-01]
+design = ["func.compile_contract"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A02"]
+
+[coverage.links.REQ-QURM-02]
+design = ["func.compile_contract", "func.read_history"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A06", "qurm-acceptance:A14"]
+
+[coverage.links.REQ-QURM-03]
+design = ["func.plan_native", "func.check_ready"]
+invariants = ["behavior.run.invariant.start_requires_intent"]
+reach = ["behavior.run.reach.dependent_started"]
+tests = ["qurm-acceptance:A03", "qurm-acceptance:A04", "qurm-acceptance:A33"]
+
+[coverage.links.REQ-QURM-04]
+design = ["func.plan_native", "func.preflight_native"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A03", "qurm-acceptance:A12", "qurm-acceptance:A33"]
+
+[coverage.links.REQ-QURM-05]
+design = ["func.plan_native", "func.preflight_native", "func.read_history"]
+invariants = []
+reach = ["behavior.run.reach.artifact_change_rejected", "behavior.run.reach.replanned_start"]
+tests = ["qurm-acceptance:A01", "qurm-acceptance:A12", "qurm-acceptance:A21"]
+
+[coverage.links.REQ-QURM-06]
+design = ["func.plan_native", "func.record_intent", "func.record_result", "func.commit_run", "func.read_history", "func.render_report"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A01", "qurm-acceptance:A13", "qurm-acceptance:A14", "qurm-acceptance:A18", "qurm-acceptance:A37"]
+
+[coverage.links.REQ-QURM-07]
+design = ["func.reconcile_run", "func.spawn_native", "func.commit_run"]
+invariants = ["behavior.run.invariant.publish_requires_ready", "behavior.run.invariant.conflict_has_no_effect"]
+reach = ["behavior.run.reach.dependent_started", "behavior.run.reach.lock_conflict_rejected"]
+tests = ["qurm-acceptance:A04", "qurm-acceptance:A06"]
+
+[coverage.links.REQ-QURM-08]
+design = ["func.prepare_storage"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A05", "qurm-acceptance:A10", "qurm-acceptance:A11"]
+
+[coverage.links.REQ-QURM-09]
+design = ["func.check_ready", "func.spawn_native"]
+invariants = ["behavior.attribution.invariant.ready_requires_all_bindings", "behavior.run.invariant.retry_identity", "behavior.run.invariant.collision_requires_exit"]
+reach = ["behavior.run.reach.retry_succeeds", "behavior.attribution.reach.copy_and_response_insufficient", "behavior.attribution.reach.ready_with_evidence", "behavior.attribution.reach.stale_ready_refused"]
+tests = ["qurm-acceptance:A07", "qurm-acceptance:A13", "qurm-acceptance:A23", "qurm-acceptance:A24", "qurm-acceptance:A35"]
+
+[coverage.links.REQ-QURM-10]
+design = ["func.reconcile_run", "func.check_ready"]
+invariants = ["behavior.run.invariant.failure_retains_stop_target"]
+reach = []
+tests = ["qurm-acceptance:A08", "qurm-acceptance:A22"]
+
+[coverage.links.REQ-QURM-11]
+design = ["func.stop_native", "func.reconcile_run", "func.commit_stop_goal", "func.stop_native_emergency"]
+invariants = ["behavior.run.invariant.stop_requires_owned_target", "behavior.run.invariant.ended_has_no_residual"]
+reach = ["behavior.run.reach.stop_remains_unconfirmed", "behavior.run.reach.idempotent_down", "behavior.run.reach.wrong_run_ignored", "behavior.run.reach.stop_unknown_refused", "behavior.run.reach.stop_refuted_refused"]
+tests = ["qurm-acceptance:A05", "qurm-acceptance:A10", "qurm-acceptance:A16"]
+
+[coverage.links.REQ-QURM-12]
+design = ["func.evaluate_recovery", "func.stop_native"]
+invariants = ["behavior.recovery.invariant.resume_requires_all_conditions", "behavior.recovery.invariant.live_or_unknown_never_adopted", "behavior.recovery.invariant.refuted_live_is_protected", "behavior.recovery.invariant.exit_requires_previous_execution_binding", "behavior.recovery.invariant.refuted_exit_cannot_authorize_resume"]
+reach = ["behavior.recovery.reach.resume_after_release", "behavior.recovery.reach.unresolved_attempt_blocks_resume", "behavior.recovery.reach.confirmed_live_observe_only", "behavior.recovery.reach.unknown_live_observe_only", "behavior.recovery.reach.unknown_observe_only", "behavior.recovery.reach.external_protected", "behavior.recovery.reach.unknown_exit_deferred", "behavior.recovery.reach.external_exit_protected", "behavior.recovery.reach.unbound_exit_blocks_resume", "behavior.recovery.reach.bound_exit_with_unknown_ownership_resumes"]
+tests = ["qurm-acceptance:A09", "qurm-acceptance:A25", "qurm-acceptance:A26", "qurm-acceptance:A27", "qurm-acceptance:A28", "qurm-acceptance:A29", "qurm-acceptance:A38"]
+
+[coverage.links.REQ-QURM-13]
+design = ["func.observe_execution", "func.render_report", "func.evaluate_current"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A19", "qurm-acceptance:A21", "qurm-acceptance:A34"]
+
+[coverage.links.REQ-QURM-14]
+design = ["func.reconcile_run"]
+invariants = ["behavior.run.invariant.publish_requires_ready", "behavior.run.invariant.old_plan_never_starts"]
+reach = ["behavior.run.reach.retry_succeeds", "behavior.run.reach.replanned_start"]
+tests = ["qurm-acceptance:A13", "qurm-acceptance:A17", "qurm-acceptance:A22"]
+
+[coverage.links.REQ-QURM-15]
+design = ["func.record_intent", "func.record_result", "func.evaluate_recovery"]
+invariants = ["behavior.run.invariant.start_requires_intent"]
+reach = ["behavior.run.reach.crash_blocks_reuse", "behavior.run.reach.store_failure_safe_stop", "behavior.run.reach.cancelled_intent_no_effect"]
+tests = ["qurm-acceptance:A13", "qurm-acceptance:A15", "qurm-acceptance:A20", "qurm-acceptance:A28"]
+
+[coverage.links.REQ-QURM-16]
+design = ["func.record_result", "func.render_report", "func.commit_stop_goal", "func.evaluate_current", "func.read_history"]
+invariants = ["behavior.run.invariant.durable_stop_requires_write"]
+reach = []
+tests = ["qurm-acceptance:A16", "qurm-acceptance:A17", "qurm-acceptance:A18", "qurm-acceptance:A19", "qurm-acceptance:A20", "qurm-acceptance:A21", "qurm-acceptance:A36"]
+
+[coverage.links.REQ-QURM-17]
+design = ["func.evaluate_claims", "func.observe_execution", "func.stop_native", "func.check_ready"]
+invariants = ["behavior.attribution.invariant.stop_bound_to_fresh_target", "behavior.attribution.invariant.ready_requires_all_bindings"]
+reach = ["behavior.attribution.reach.changed_target_refused", "behavior.attribution.reach.conflict_refused", "behavior.attribution.reach.stale_ready_refused", "behavior.attribution.reach.refuted_target_refused", "behavior.attribution.reach.unknown_target_refused"]
+tests = ["qurm-acceptance:A09", "qurm-acceptance:A19", "qurm-acceptance:A23", "qurm-acceptance:A24", "qurm-acceptance:A25", "qurm-acceptance:A26", "qurm-acceptance:A30", "qurm-acceptance:A31", "qurm-acceptance:A32", "qurm-acceptance:A35"]
+
+[coverage.links.REQ-QURM-18]
+design = ["func.init_config", "func.render_report", "func.read_history", "func.evaluate_current"]
+invariants = []
+reach = []
+tests = ["qurm-acceptance:A01", "qurm-acceptance:A02", "qurm-acceptance:A05", "qurm-acceptance:A08", "qurm-acceptance:A16", "qurm-acceptance:A17", "qurm-acceptance:A18", "qurm-acceptance:A21", "qurm-acceptance:A36"]
+
+[coverage.links.REQ-QURM-19]
+design = ["func.measure_workloads"]
+invariants = []
+reach = []
+tests = ["qurm-benchmark:section-7"]

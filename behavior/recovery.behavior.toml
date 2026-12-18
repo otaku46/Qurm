@@ -1,0 +1,221 @@
+[behavior.recovery]
+owner = "mod.reconciler"
+terminal = "state == 'deferred' or state == 'resumed' or state == 'observe_only' or state == 'protect_external'"
+
+[behavior.recovery.vars]
+state = "enum(evaluate, deferred, resumed, observe_only, protect_external)"
+exited = "bool"
+exit_binding = "enum(unchecked, matched, mismatched)"
+ownership = "enum(unknown, confirmed, refuted)"
+observed = "enum(unchecked, unknown, alive, exited)"
+released = "bool"
+storage_safe = "bool"
+effects_resolved = "bool"
+lock_held = "bool"
+
+[behavior.recovery.init]
+state = "evaluate"
+exited = false
+exit_binding = "unchecked"
+ownership = "unknown"
+observed = "unchecked"
+released = false
+storage_safe = false
+effects_resolved = false
+lock_held = false
+
+[behavior.recovery.action.confirm_exited]
+guard = "state == 'evaluate' and observed == 'exited' and exit_binding == 'matched' and not exited"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.confirm_exited.update]
+exited = "true"
+
+[behavior.recovery.action.confirm_released]
+guard = "state == 'evaluate' and not released"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.confirm_released.update]
+released = "true"
+
+[behavior.recovery.action.confirm_storage_safe]
+guard = "state == 'evaluate' and not storage_safe"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.confirm_storage_safe.update]
+storage_safe = "true"
+
+[behavior.recovery.action.confirm_effects_resolved]
+guard = "state == 'evaluate' and not effects_resolved"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.confirm_effects_resolved.update]
+effects_resolved = "true"
+
+[behavior.recovery.action.confirm_lock_held]
+guard = "state == 'evaluate' and not lock_held"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.confirm_lock_held.update]
+lock_held = "true"
+
+[behavior.recovery.action.observe_confirmed_alive]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_confirmed_alive.update]
+observed = "'alive'"
+ownership = "'confirmed'"
+
+[behavior.recovery.action.observe_refuted_alive]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_refuted_alive.update]
+observed = "'alive'"
+ownership = "'refuted'"
+
+[behavior.recovery.action.observe_unknown_alive]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_unknown_alive.update]
+observed = "'alive'"
+ownership = "'unknown'"
+
+[behavior.recovery.action.observe_unknown_unknown]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_unknown_unknown.update]
+observed = "'unknown'"
+ownership = "'unknown'"
+
+[behavior.recovery.action.observe_unknown_exited]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_unknown_exited.update]
+observed = "'exited'"
+ownership = "'unknown'"
+
+[behavior.recovery.action.observe_confirmed_exited]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_confirmed_exited.update]
+observed = "'exited'"
+ownership = "'confirmed'"
+
+[behavior.recovery.action.observe_refuted_exited]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_refuted_exited.update]
+observed = "'exited'"
+ownership = "'refuted'"
+exit_binding = "'mismatched'"
+
+[behavior.recovery.action.observe_refuted_unknown]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_refuted_unknown.update]
+observed = "'unknown'"
+ownership = "'refuted'"
+
+[behavior.recovery.action.observe_confirmed_unknown]
+guard = "state == 'evaluate' and observed == 'unchecked'"
+ref = "func.evaluate_claims"
+
+[behavior.recovery.action.observe_confirmed_unknown.update]
+observed = "'unknown'"
+ownership = "'confirmed'"
+
+[behavior.recovery.action.match_exit_receipt]
+guard = "state == 'evaluate' and observed == 'exited' and ownership != 'refuted' and exit_binding == 'unchecked'"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.match_exit_receipt.update]
+exit_binding = "'matched'"
+
+[behavior.recovery.action.reject_exit_receipt]
+guard = "state == 'evaluate' and observed == 'exited' and exit_binding == 'unchecked'"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.reject_exit_receipt.update]
+exit_binding = "'mismatched'"
+
+[behavior.recovery.action.observe_only]
+guard = "state == 'evaluate' and (observed == 'alive' or observed == 'unknown') and ownership != 'refuted'"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.observe_only.update]
+state = "'observe_only'"
+
+[behavior.recovery.action.protect_external]
+guard = "state == 'evaluate' and observed != 'unchecked' and ownership == 'refuted'"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.protect_external.update]
+state = "'protect_external'"
+
+[behavior.recovery.action.resume]
+guard = "state == 'evaluate' and exited and released and storage_safe and effects_resolved and lock_held"
+ref = "func.reconcile_run"
+
+[behavior.recovery.action.resume.update]
+state = "'resumed'"
+
+[behavior.recovery.action.report_deferred]
+guard = "state == 'evaluate' and observed == 'exited' and ownership != 'refuted' and not (exited and released and storage_safe and effects_resolved and lock_held)"
+ref = "func.evaluate_recovery"
+
+[behavior.recovery.action.report_deferred.update]
+state = "'deferred'"
+
+[behavior.recovery.invariant.resume_requires_all_conditions]
+expr = "state != 'resumed' or (exited and released and storage_safe and effects_resolved and lock_held)"
+
+[behavior.recovery.reach.resume_after_release]
+expr = "state == 'resumed'"
+
+[behavior.recovery.reach.unresolved_attempt_blocks_resume]
+expr = "state == 'deferred' and exited and released and storage_safe and lock_held and not effects_resolved"
+
+[behavior.recovery.invariant.live_or_unknown_never_adopted]
+expr = "(observed != 'alive' and observed != 'unknown') or (state != 'resumed' and not exited)"
+
+[behavior.recovery.invariant.refuted_live_is_protected]
+expr = "observed != 'alive' or ownership != 'refuted' or (state == 'evaluate' or state == 'protect_external')"
+
+[behavior.recovery.reach.confirmed_live_observe_only]
+expr = "state == 'observe_only' and observed == 'alive' and ownership == 'confirmed'"
+
+[behavior.recovery.reach.unknown_live_observe_only]
+expr = "state == 'observe_only' and observed == 'alive' and ownership == 'unknown'"
+
+[behavior.recovery.reach.unknown_observe_only]
+expr = "state == 'observe_only' and observed == 'unknown'"
+
+[behavior.recovery.reach.external_protected]
+expr = "state == 'protect_external' and observed == 'alive'"
+
+[behavior.recovery.reach.unknown_exit_deferred]
+expr = "state == 'deferred' and observed == 'exited' and ownership == 'unknown' and not exited"
+
+
+[behavior.recovery.invariant.exit_requires_previous_execution_binding]
+expr = "not exited or (exit_binding == 'matched' and observed == 'exited' and ownership != 'refuted')"
+
+[behavior.recovery.invariant.refuted_exit_cannot_authorize_resume]
+expr = "ownership != 'refuted' or (not exited and state != 'resumed')"
+
+[behavior.recovery.reach.external_exit_protected]
+expr = "state == 'protect_external' and observed == 'exited' and ownership == 'refuted' and released and storage_safe and effects_resolved and lock_held"
+
+[behavior.recovery.reach.unbound_exit_blocks_resume]
+expr = "state == 'deferred' and observed == 'exited' and ownership == 'unknown' and exit_binding == 'mismatched' and released and storage_safe and effects_resolved and lock_held"
+
+[behavior.recovery.reach.bound_exit_with_unknown_ownership_resumes]
+expr = "state == 'resumed' and ownership == 'unknown' and exit_binding == 'matched'"

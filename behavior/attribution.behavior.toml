@@ -1,0 +1,176 @@
+[behavior.attribution]
+owner = "mod.observer"
+terminal = "stage == 'refused' or stage == 'stopped' or stage == 'published' or stage == 'ready_refused'"
+
+[behavior.attribution.vars]
+stage = "enum(evaluate, action, refused, stopped, ready_candidate, ready_refused, published)"
+identity = "bool"
+ownership = "enum(unknown, confirmed, refuted)"
+alive = "bool"
+storage = "bool"
+endpoint = "bool"
+protocol = "bool"
+healthy = "bool"
+os_target = "bool"
+stale = "bool"
+conflict = "bool"
+
+[behavior.attribution.init]
+stage = "evaluate"
+identity = false
+ownership = "unknown"
+alive = false
+storage = false
+endpoint = false
+protocol = false
+healthy = false
+os_target = false
+stale = false
+conflict = false
+
+[behavior.attribution.action.observe_identity]
+guard = "stage == 'evaluate' and not identity"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_identity.update]
+identity = "true"
+
+[behavior.attribution.action.observe_ownership]
+guard = "stage == 'evaluate' and ownership == 'unknown'"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_ownership.update]
+ownership = "'confirmed'"
+
+[behavior.attribution.action.observe_alive]
+guard = "stage == 'evaluate' and not alive"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_alive.update]
+alive = "true"
+
+[behavior.attribution.action.observe_storage]
+guard = "stage == 'evaluate' and not storage"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_storage.update]
+storage = "true"
+
+[behavior.attribution.action.observe_endpoint]
+guard = "stage == 'evaluate' and not endpoint"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_endpoint.update]
+endpoint = "true"
+
+[behavior.attribution.action.observe_protocol]
+guard = "stage == 'evaluate' and not protocol"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_protocol.update]
+protocol = "true"
+
+[behavior.attribution.action.observe_healthy]
+guard = "stage == 'evaluate' and not healthy"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_healthy.update]
+healthy = "true"
+
+[behavior.attribution.action.observe_os_target]
+guard = "stage == 'evaluate' and not os_target"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_os_target.update]
+os_target = "true"
+
+[behavior.attribution.action.observe_conflict]
+guard = "stage == 'evaluate' and not conflict"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.observe_conflict.update]
+conflict = "true"
+
+[behavior.attribution.action.consider_action]
+guard = "stage == 'evaluate'"
+ref = "func.evaluate_claims"
+
+[behavior.attribution.action.consider_action.update]
+stage = "'action'"
+
+[behavior.attribution.action.replace_after_check]
+guard = "(stage == 'action' or stage == 'ready_candidate') and not stale"
+ref = "func.observe_execution"
+
+[behavior.attribution.action.replace_after_check.update]
+stale = "true"
+
+[behavior.attribution.action.apply_stop]
+guard = "stage == 'action' and identity and ownership == 'confirmed' and alive and os_target and not stale and not conflict"
+ref = "func.stop_native"
+
+[behavior.attribution.action.apply_stop.update]
+stage = "'stopped'"
+
+[behavior.attribution.action.refuse_stop]
+guard = "stage == 'action' and not (identity and ownership == 'confirmed' and alive and os_target and not stale and not conflict)"
+ref = "func.stop_native"
+
+[behavior.attribution.action.refuse_stop.update]
+stage = "'refused'"
+
+[behavior.attribution.action.mark_ready_candidate]
+guard = "stage == 'evaluate' and identity and ownership == 'confirmed' and alive and storage and endpoint and protocol and healthy and not conflict and not stale"
+ref = "func.check_ready"
+
+[behavior.attribution.action.mark_ready_candidate.update]
+stage = "'ready_candidate'"
+
+[behavior.attribution.action.publish]
+guard = "stage == 'ready_candidate' and not stale"
+ref = "func.check_ready"
+
+[behavior.attribution.action.publish.update]
+stage = "'published'"
+
+[behavior.attribution.action.refuse_publication]
+guard = "stage == 'ready_candidate' and stale"
+ref = "func.check_ready"
+
+[behavior.attribution.action.refuse_publication.update]
+stage = "'ready_refused'"
+
+[behavior.attribution.action.refute_ownership]
+guard = "stage == 'evaluate' and ownership == 'unknown'"
+ref = "func.evaluate_claims"
+
+[behavior.attribution.action.refute_ownership.update]
+ownership = "'refuted'"
+
+[behavior.attribution.invariant.stop_bound_to_fresh_target]
+expr = "stage != 'stopped' or (identity and ownership == 'confirmed' and alive and os_target and not stale and not conflict)"
+
+[behavior.attribution.invariant.ready_requires_all_bindings]
+expr = "stage != 'published' or (identity and ownership == 'confirmed' and alive and storage and endpoint and protocol and healthy and not conflict and not stale)"
+
+[behavior.attribution.reach.copy_and_response_insufficient]
+expr = "stage == 'refused' and protocol and healthy and not endpoint and ownership == 'unknown'"
+
+[behavior.attribution.reach.changed_target_refused]
+expr = "stage == 'refused' and identity and ownership == 'confirmed' and alive and os_target and stale"
+
+[behavior.attribution.reach.conflict_refused]
+expr = "stage == 'refused' and conflict and identity and ownership == 'confirmed'"
+
+[behavior.attribution.reach.ready_with_evidence]
+expr = "stage == 'published'"
+
+
+[behavior.attribution.reach.stale_ready_refused]
+expr = "stage == 'ready_refused' and stale and endpoint"
+
+[behavior.attribution.reach.refuted_target_refused]
+expr = "stage == 'refused' and ownership == 'refuted' and identity and alive and os_target"
+
+[behavior.attribution.reach.unknown_target_refused]
+expr = "stage == 'refused' and ownership == 'unknown' and identity and alive and os_target"

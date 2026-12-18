@@ -1,0 +1,479 @@
+[behavior.run]
+owner = "mod.reconciler"
+terminal = "(phase == 'ended' and down_again) or phase == 'blocked'"
+
+[behavior.run.vars]
+phase = "enum(lock, preflight, eligible, intent, issued, collision, ready, stopping, ended, blocked)"
+lock_held = "bool"
+committed = "bool"
+mismatch = "enum(none, revision, artifact, resource, assumption)"
+replanned = "bool"
+operation_id = "int(0..2)"
+prior_operation = "int(0..2)"
+retry_count = "int(0..3)"
+down_exit_code = "int(0..6)"
+attempt_id = "int(0..6)"
+execution_id = "int(0..6)"
+prior_attempt = "int(0..6)"
+prior_execution = "int(0..6)"
+attempt = "enum(none, pending, unknown, no_effect, effect, exited)"
+exit_receipt = "bool"
+collision_isolated = "bool"
+auto_port = "bool"
+active = "bool"
+dependent = "bool"
+published = "bool"
+desired_stop = "bool"
+durable_stop = "bool"
+failed = "bool"
+store_ok = "bool"
+claim = "enum(unchecked, confirmed, unknown, refuted)"
+stop_issued = "bool"
+stop_sent_for = "enum(none, dependent, db)"
+wait_s = "int(0..15)"
+exit_code = "int(0..6)"
+down_again = "bool"
+wrong_run = "bool"
+
+[behavior.run.init]
+phase = "lock"
+lock_held = false
+committed = false
+mismatch = "none"
+replanned = false
+operation_id = 0
+prior_operation = 0
+retry_count = 0
+down_exit_code = 6
+attempt_id = 0
+execution_id = 0
+prior_attempt = 0
+prior_execution = 0
+attempt = "none"
+exit_receipt = false
+collision_isolated = false
+auto_port = true
+active = false
+dependent = false
+published = false
+desired_stop = false
+durable_stop = false
+failed = false
+store_ok = true
+claim = "unchecked"
+stop_issued = false
+stop_sent_for = "none"
+wait_s = 0
+exit_code = 0
+down_again = false
+wrong_run = false
+
+[behavior.run.action.acquire_lock]
+guard = "phase == 'lock'"
+ref = "func.reconcile_run"
+
+[behavior.run.action.acquire_lock.update]
+phase = "'preflight'"
+lock_held = "true"
+
+[behavior.run.action.lock_conflict]
+guard = "phase == 'lock'"
+ref = "func.reconcile_run"
+
+[behavior.run.action.lock_conflict.update]
+phase = "'blocked'"
+exit_code = "4"
+
+[behavior.run.action.accept_plan]
+guard = "phase == 'preflight' and lock_held"
+ref = "func.commit_run"
+
+[behavior.run.action.accept_plan.update]
+phase = "'eligible'"
+committed = "true"
+mismatch = "'none'"
+
+[behavior.run.action.reject_plan]
+guard = "phase == 'preflight'"
+ref = "func.plan_native"
+
+[behavior.run.action.reject_plan.update]
+phase = "'blocked'"
+exit_code = "3"
+
+[behavior.run.action.fixed_port_plan]
+guard = "phase == 'preflight' and auto_port and not replanned"
+ref = "func.plan_native"
+
+[behavior.run.action.fixed_port_plan.update]
+auto_port = "false"
+
+[behavior.run.action.write_fails_before]
+guard = "phase == 'eligible'"
+ref = "func.record_intent"
+
+[behavior.run.action.write_fails_before.update]
+phase = "'blocked'"
+store_ok = "false"
+exit_code = "5"
+
+[behavior.run.action.record_attempt]
+guard = "(phase == 'eligible' or (phase == 'collision' and exit_receipt and collision_isolated and attempt == 'exited')) and committed and lock_held and not desired_stop and attempt_id < 6 and retry_count < 3 and not active and store_ok"
+ref = "func.record_intent"
+
+[behavior.run.action.record_attempt.update]
+phase = "'intent'"
+attempt = "'pending'"
+prior_operation = "operation_id"
+operation_id = "if phase == 'collision' then operation_id else (if replanned then 2 else 1)"
+retry_count = "retry_count + 1"
+prior_attempt = "attempt_id"
+prior_execution = "execution_id"
+attempt_id = "attempt_id + 1"
+execution_id = "execution_id + 1"
+exit_receipt = "false"
+collision_isolated = "false"
+
+[behavior.run.action.change_revision]
+guard = "phase == 'intent' and mismatch == 'none' and not replanned"
+ref = "func.preflight_native"
+
+[behavior.run.action.change_revision.update]
+mismatch = "'revision'"
+
+[behavior.run.action.change_artifact]
+guard = "phase == 'intent' and mismatch == 'none' and not replanned"
+ref = "func.preflight_native"
+
+[behavior.run.action.change_artifact.update]
+mismatch = "'artifact'"
+
+[behavior.run.action.change_resource]
+guard = "phase == 'intent' and mismatch == 'none' and not replanned"
+ref = "func.preflight_native"
+
+[behavior.run.action.change_resource.update]
+mismatch = "'resource'"
+
+[behavior.run.action.change_assumption]
+guard = "phase == 'intent' and mismatch == 'none' and not replanned"
+ref = "func.preflight_native"
+
+[behavior.run.action.change_assumption.update]
+mismatch = "'assumption'"
+
+[behavior.run.action.invalidate_plan]
+guard = "phase == 'intent' and mismatch != 'none'"
+ref = "func.preflight_native"
+
+[behavior.run.action.invalidate_plan.update]
+phase = "'preflight'"
+committed = "false"
+attempt = "'no_effect'"
+replanned = "true"
+retry_count = "0"
+
+[behavior.run.action.spawn]
+guard = "phase == 'intent' and committed and lock_held and mismatch == 'none' and attempt == 'pending' and not desired_stop and not active"
+ref = "func.spawn_native"
+
+[behavior.run.action.spawn.update]
+phase = "'issued'"
+active = "true"
+attempt = "'unknown'"
+
+[behavior.run.action.crash_after_spawn]
+guard = "phase == 'issued' and not exit_receipt"
+ref = "func.evaluate_recovery"
+
+[behavior.run.action.crash_after_spawn.update]
+phase = "'blocked'"
+exit_code = "6"
+
+[behavior.run.action.observe_collision]
+guard = "phase == 'issued' and not collision_isolated"
+ref = "func.observe_execution"
+
+[behavior.run.action.observe_collision.update]
+collision_isolated = "true"
+
+[behavior.run.action.receive_collision_exit]
+guard = "phase == 'issued' and collision_isolated and not exit_receipt"
+ref = "func.observe_execution"
+
+[behavior.run.action.receive_collision_exit.update]
+active = "false"
+exit_receipt = "true"
+
+[behavior.run.action.collision_confirmed]
+guard = "phase == 'issued' and auto_port and exit_receipt and collision_isolated and not active"
+ref = "func.record_result"
+
+[behavior.run.action.collision_confirmed.update]
+phase = "'collision'"
+attempt = "'exited'"
+
+[behavior.run.action.collision_failed]
+guard = "(phase == 'collision' and retry_count == 3) or (phase == 'issued' and not auto_port and exit_receipt and collision_isolated)"
+ref = "func.commit_stop_goal"
+
+[behavior.run.action.collision_failed.update]
+phase = "'ended'"
+attempt = "'exited'"
+desired_stop = "true"
+durable_stop = "true"
+failed = "true"
+exit_code = "5"
+
+[behavior.run.action.confirm_ready]
+guard = "phase == 'issued' and not collision_isolated and active"
+ref = "func.check_ready"
+
+[behavior.run.action.confirm_ready.update]
+phase = "'ready'"
+attempt = "'effect'"
+published = "true"
+
+[behavior.run.action.start_dependent]
+guard = "phase == 'ready' and published and not dependent"
+ref = "func.reconcile_run"
+
+[behavior.run.action.start_dependent.update]
+dependent = "true"
+
+[behavior.run.action.reject_wrong_run]
+guard = "(phase == 'issued' or phase == 'ready') and not wrong_run"
+ref = "func.reconcile_run"
+
+[behavior.run.action.reject_wrong_run.update]
+wrong_run = "true"
+
+[behavior.run.action.cancel_before_spawn]
+guard = "phase == 'eligible' or phase == 'intent'"
+ref = "func.commit_stop_goal"
+
+[behavior.run.action.cancel_before_spawn.update]
+phase = "'ended'"
+attempt = "'no_effect'"
+desired_stop = "true"
+durable_stop = "true"
+
+[behavior.run.action.cancel_after_collision]
+guard = "phase == 'collision'"
+ref = "func.commit_stop_goal"
+
+[behavior.run.action.cancel_after_collision.update]
+phase = "'ended'"
+desired_stop = "true"
+durable_stop = "true"
+
+[behavior.run.action.request_stop_matching_run]
+guard = "(phase == 'issued' or phase == 'ready') and active"
+ref = "func.commit_stop_goal"
+
+[behavior.run.action.request_stop_matching_run.update]
+phase = "'stopping'"
+desired_stop = "true"
+durable_stop = "true"
+published = "false"
+
+[behavior.run.action.readiness_failure]
+guard = "(phase == 'issued' or phase == 'ready') and active"
+ref = "func.commit_stop_goal"
+
+[behavior.run.action.readiness_failure.update]
+phase = "'stopping'"
+desired_stop = "true"
+durable_stop = "true"
+published = "false"
+failed = "true"
+
+[behavior.run.action.write_fails_after]
+guard = "(phase == 'issued' or phase == 'ready') and active"
+ref = "func.record_result"
+
+[behavior.run.action.write_fails_after.update]
+phase = "'stopping'"
+desired_stop = "true"
+published = "false"
+failed = "true"
+store_ok = "false"
+
+[behavior.run.action.evaluate_stop_confirmed]
+guard = "phase == 'stopping' and claim == 'unchecked' and not stop_issued"
+ref = "func.evaluate_claims"
+
+[behavior.run.action.evaluate_stop_confirmed.update]
+claim = "'confirmed'"
+
+[behavior.run.action.evaluate_stop_unknown]
+guard = "phase == 'stopping' and claim == 'unchecked' and not stop_issued"
+ref = "func.evaluate_claims"
+
+[behavior.run.action.evaluate_stop_unknown.update]
+claim = "'unknown'"
+
+[behavior.run.action.evaluate_stop_refuted]
+guard = "phase == 'stopping' and claim == 'unchecked' and not stop_issued"
+ref = "func.evaluate_claims"
+
+[behavior.run.action.evaluate_stop_refuted.update]
+claim = "'refuted'"
+
+[behavior.run.action.stop_refused]
+guard = "phase == 'stopping' and not stop_issued and (claim == 'unknown' or claim == 'refuted')"
+ref = "func.stop_native"
+
+[behavior.run.action.stop_refused.update]
+phase = "'blocked'"
+exit_code = "6"
+
+[behavior.run.action.request_stop_dependent]
+guard = "phase == 'stopping' and dependent and claim == 'confirmed' and not stop_issued and durable_stop"
+ref = "func.stop_native"
+
+[behavior.run.action.request_stop_dependent.update]
+stop_issued = "true"
+stop_sent_for = "'dependent'"
+
+[behavior.run.action.emergency_stop_dependent]
+guard = "phase == 'stopping' and dependent and claim == 'confirmed' and not stop_issued and not store_ok"
+ref = "func.stop_native_emergency"
+
+[behavior.run.action.emergency_stop_dependent.update]
+stop_issued = "true"
+stop_sent_for = "'dependent'"
+
+[behavior.run.action.request_stop_db]
+guard = "phase == 'stopping' and not dependent and active and claim == 'confirmed' and not stop_issued and durable_stop"
+ref = "func.stop_native"
+
+[behavior.run.action.request_stop_db.update]
+stop_issued = "true"
+stop_sent_for = "'db'"
+
+[behavior.run.action.emergency_stop_db]
+guard = "phase == 'stopping' and not dependent and active and claim == 'confirmed' and not stop_issued and not store_ok"
+ref = "func.stop_native_emergency"
+
+[behavior.run.action.emergency_stop_db.update]
+stop_issued = "true"
+stop_sent_for = "'db'"
+
+[behavior.run.action.dependent_exit]
+guard = "phase == 'stopping' and stop_sent_for == 'dependent' and stop_issued and wait_s < 15"
+ref = "func.observe_execution"
+
+[behavior.run.action.dependent_exit.update]
+dependent = "false"
+stop_issued = "false"
+stop_sent_for = "'none'"
+claim = "'unchecked'"
+
+[behavior.run.action.db_exit]
+guard = "phase == 'stopping' and stop_sent_for == 'db' and stop_issued and wait_s < 15"
+ref = "func.observe_execution"
+
+[behavior.run.action.db_exit.update]
+active = "false"
+attempt = "'exited'"
+phase = "'ended'"
+
+[behavior.run.action.deadline_15s]
+guard = "phase == 'stopping' and stop_issued and wait_s == 0"
+ref = "func.stop_native"
+
+[behavior.run.action.deadline_15s.update]
+wait_s = "15"
+
+[behavior.run.action.stop_unconfirmed]
+guard = "phase == 'stopping' and wait_s == 15"
+ref = "func.record_result"
+
+[behavior.run.action.stop_unconfirmed.update]
+phase = "'blocked'"
+exit_code = "6"
+
+[behavior.run.action.report_failed_stop_completion]
+guard = "phase == 'ended' and failed and exit_code == 0"
+ref = "func.reconcile_run"
+
+[behavior.run.action.report_failed_stop_completion.update]
+exit_code = "5"
+
+[behavior.run.action.down_when_stopped]
+guard = "phase == 'ended' and not down_again and (not failed or exit_code == 5)"
+ref = "func.reconcile_run"
+
+[behavior.run.action.down_when_stopped.update]
+down_again = "true"
+down_exit_code = "0"
+
+[behavior.run.invariant.start_requires_intent]
+expr = "not active or (committed and lock_held and attempt_id > 0 and mismatch == 'none')"
+
+[behavior.run.invariant.publish_requires_ready]
+expr = "not published or (phase == 'ready' and active and not desired_stop and attempt == 'effect')"
+
+[behavior.run.invariant.stop_requires_owned_target]
+expr = "not stop_issued or (claim == 'confirmed' and desired_stop and (stop_sent_for != 'db' or not dependent))"
+
+[behavior.run.invariant.ended_has_no_residual]
+expr = "phase != 'ended' or (not active and not dependent and attempt != 'unknown' and attempt != 'pending')"
+
+[behavior.run.invariant.failure_retains_stop_target]
+expr = "not failed or desired_stop"
+
+[behavior.run.invariant.retry_identity]
+expr = "attempt_id == 0 or (operation_id > 0 and attempt_id > prior_attempt and execution_id > prior_execution and (retry_count < 2 or operation_id == prior_operation))"
+
+[behavior.run.invariant.conflict_has_no_effect]
+expr = "exit_code != 4 or (not lock_held and not committed and attempt_id == 0)"
+
+[behavior.run.invariant.durable_stop_requires_write]
+expr = "not durable_stop or store_ok"
+
+[behavior.run.invariant.old_plan_never_starts]
+expr = "mismatch == 'none' or (not active and not published)"
+
+[behavior.run.invariant.collision_requires_exit]
+expr = "phase != 'collision' or (exit_receipt and collision_isolated and attempt == 'exited')"
+
+[behavior.run.reach.dependent_started]
+expr = "phase == 'ready' and dependent"
+
+[behavior.run.reach.retry_succeeds]
+expr = "phase == 'ready' and attempt_id == 2 and not replanned"
+
+[behavior.run.reach.crash_blocks_reuse]
+expr = "phase == 'blocked' and active and attempt == 'unknown' and not desired_stop"
+
+[behavior.run.reach.store_failure_safe_stop]
+expr = "phase == 'ended' and not store_ok and failed and stop_issued and not durable_stop"
+
+[behavior.run.reach.stop_remains_unconfirmed]
+expr = "phase == 'blocked' and desired_stop and exit_code == 6 and dependent and wait_s == 15"
+
+[behavior.run.reach.lock_conflict_rejected]
+expr = "exit_code == 4"
+
+[behavior.run.reach.artifact_change_rejected]
+expr = "phase == 'blocked' and replanned and mismatch == 'artifact' and exit_code == 3"
+
+[behavior.run.reach.replanned_start]
+expr = "phase == 'issued' and replanned"
+
+[behavior.run.reach.stop_unknown_refused]
+expr = "phase == 'blocked' and desired_stop and exit_code == 6 and claim == 'unknown' and not stop_issued"
+
+[behavior.run.reach.stop_refuted_refused]
+expr = "phase == 'blocked' and desired_stop and exit_code == 6 and claim == 'refuted' and not stop_issued"
+
+[behavior.run.reach.wrong_run_ignored]
+expr = "phase == 'ready' and wrong_run and not desired_stop"
+
+[behavior.run.reach.idempotent_down]
+expr = "phase == 'ended' and down_again and down_exit_code == 0"
+
+[behavior.run.reach.cancelled_intent_no_effect]
+expr = "phase == 'ended' and attempt_id > 0 and attempt == 'no_effect'"
